@@ -1,8 +1,8 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 
-let proc: ChildProcessWithoutNullStreams | undefined
+let proc: ChildProcess | undefined
 let startedPort: number | undefined
 
 export function resolveHelixBinary(): string {
@@ -36,14 +36,17 @@ export async function ensureDesktopApp(port: number): Promise<void> {
   await stopDesktopApp()
 
   const bin = resolveHelixBinary()
-  proc = spawn(bin, ['--headless', '--api', '--port', String(port)], {
+  const child = spawn(bin, ['--headless', '--api', '--port', String(port)], {
     stdio: ['ignore', 'pipe', 'pipe'],
   })
+  proc = child
   startedPort = port
-  proc.stderr.on('data', (chunk) => process.stderr.write(`[helix] ${chunk}`))
-  proc.on('exit', () => {
-    proc = undefined
-    startedPort = undefined
+  child.stderr?.on('data', (chunk) => process.stderr.write(`[helix] ${chunk}`))
+  child.on('exit', () => {
+    if (proc === child) {
+      proc = undefined
+      startedPort = undefined
+    }
   })
 
   let lastError: unknown
@@ -68,9 +71,12 @@ export async function stopDesktopApp(): Promise<void> {
     startedPort = undefined
     return
   }
-  proc.kill('SIGTERM')
+  const child = proc
+  child.kill('SIGTERM')
   await new Promise((r) => setTimeout(r, 200))
-  if (proc && !proc.killed) proc.kill('SIGKILL')
-  proc = undefined
-  startedPort = undefined
+  if (child && !child.killed) child.kill('SIGKILL')
+  if (proc === child) {
+    proc = undefined
+    startedPort = undefined
+  }
 }
