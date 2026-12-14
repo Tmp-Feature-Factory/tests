@@ -22,16 +22,14 @@ jobs:
           repository: Tmp-Feature-Factory/core
           path: core
 
-      - name: Install Linux GUI build deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake ninja-build libgl1-mesa-dev \
-            libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libx11-dev
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build
 
-      - name: Build Helix desktop app
+      - name: Build Helix (headless automation binary)
         working-directory: core
         run: |
-          cmake -S . -B build -DHELIX_BUILD_GUI=ON -DHELIX_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+          # E2E drives the same screen controller via --headless --api; GUI deps not required.
+          cmake -S . -B build -DHELIX_BUILD_GUI=OFF -DHELIX_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build build -j 4
 
       - uses: actions/setup-node@v4
