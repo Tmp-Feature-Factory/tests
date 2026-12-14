@@ -1,0 +1,21 @@
+{
+  "name": "@tmp-feature-factory/helix-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "E2E tests for Helix Focus Timer (core desktop screens via HTTP control API)",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "lint": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

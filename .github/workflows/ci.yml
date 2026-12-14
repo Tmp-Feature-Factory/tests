@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: tests-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Contract tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  e2e:
+    name: E2E screens
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout Helix core
+        uses: actions/checkout@v4
+        with:
+          repository: Tmp-Feature-Factory/core
+          path: core
+
+      - name: Build Helix (headless)
+        working-directory: core
+        run: |
+          cmake -S . -B build -DHELIX_BUILD_GUI=OFF -DHELIX_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j 4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - name: Run e2e against Helix screens
+        env:
+          HELIX_BIN: ${{ github.workspace }}/core/build/helix
+          HELIX_PORT: 7420
+        run: npm run test:e2e
