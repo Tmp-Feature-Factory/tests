@@ -1,38 +1,31 @@
 # Helix Tests
 
-End-to-end coverage for **[Helix Core](https://github.com/Tmp-Feature-Factory/core)** desktop screens.
+Gherkin (Cucumber) end-to-end tests for the **Helix** native desktop screens shipped by [`core`](https://github.com/Tmp-Feature-Factory/core).
 
-These tests drive the production HTTP control plane that ships with the Helix binary (`helix --headless`), so they exercise the same screen navigator, actions, and state machine as the native macOS / Windows / Linux UI.
+Scenarios describe real desktop UI flows (Timer, Sessions, Settings, About). Steps launch the compiled Helix desktop binary and drive the same screen controller the window uses (local automation port).
 
-## What is covered
+## Features
 
-| Suite | Path | Purpose |
-|-------|------|---------|
-| Contract | `src/*.test.ts` | Screen action catalog + UI formatting helpers |
-| E2E | `e2e/screens.test.ts` | Live navigation, timer flow, settings, sessions, about |
+| Feature file | Desktop coverage |
+|--------------|------------------|
+| `features/timer_screen.feature` | Start / pause / resume / reset |
+| `features/settings_screen.feature` | Theme + focus length + nav |
+| `features/sessions_screen.feature` | Completed focus appears in history |
+| `features/about_and_navigation.feature` | Screen titles + version |
 
-## Screens under test
-
-1. **Timer** — start / pause / resume / reset focus
-2. **Settings** — theme + duration controls
-3. **Sessions** — history after a completed focus block
-4. **About** — version identity
-
-## Local run
+## Run
 
 ```bash
-# from ff-playground/tests — expects ../core/build/helix
+# build the desktop app first
+cmake -S ../core -B ../core/build -DHELIX_BUILD_GUI=ON -DHELIX_BUILD_TESTS=OFF
+cmake --build ../core/build -j
+
 npm install
-npm test                 # contract tests (no binary)
-npm run test:e2e         # starts Helix headless on :7420
+npm test
 ```
-
-Override binary / port:
 
 ```bash
-HELIX_BIN=/path/to/helix HELIX_PORT=7421 npm run test:e2e
+HELIX_BIN=/path/to/helix HELIX_PORT=7420 npm test
 ```
 
-## CI
-
-GitHub Actions builds `Tmp-Feature-Factory/core` headless, then runs both suites.
+On CI the binary runs with `--headless --api` (no display required). Locally you can also run `helix --api` with the window open — scenarios still hit the same screens.

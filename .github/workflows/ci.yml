@@ -10,21 +10,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  unit:
-    name: Contract tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm test
-
-  e2e:
-    name: E2E screens
+  gherkin-e2e:
+    name: Gherkin desktop screens
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,10 +22,16 @@ jobs:
           repository: Tmp-Feature-Factory/core
           path: core
 
-      - name: Build Helix (headless)
+      - name: Install Linux GUI build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build libgl1-mesa-dev \
+            libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libx11-dev
+
+      - name: Build Helix desktop app
         working-directory: core
         run: |
-          cmake -S . -B build -DHELIX_BUILD_GUI=OFF -DHELIX_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -DHELIX_BUILD_GUI=ON -DHELIX_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build build -j 4
 
       - uses: actions/setup-node@v4
@@ -47,8 +40,9 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - name: Run e2e against Helix screens
+      - run: npm run lint
+      - name: Run Gherkin e2e against desktop screens
         env:
           HELIX_BIN: ${{ github.workspace }}/core/build/helix
           HELIX_PORT: 7420
-        run: npm run test:e2e
+        run: npm test

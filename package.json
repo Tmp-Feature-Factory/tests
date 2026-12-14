@@ -1,19 +1,19 @@
 {
-  "name": "@tmp-feature-factory/helix-tests",
+  "name": "helix-tests",
   "version": "1.0.0",
   "private": true,
-  "description": "E2E tests for Helix Focus Timer (core desktop screens via HTTP control API)",
+  "description": "Gherkin e2e tests for Helix desktop screens",
   "type": "module",
   "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test": "node --import tsx node_modules/@cucumber/cucumber/bin/cucumber.js",
+    "test:e2e": "node --import tsx node_modules/@cucumber/cucumber/bin/cucumber.js",
     "lint": "tsc --noEmit"
   },
   "devDependencies": {
+    "@cucumber/cucumber": "^11.2.0",
     "@types/node": "^22.10.2",
-    "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
   },
   "engines": {
     "node": ">=20"
