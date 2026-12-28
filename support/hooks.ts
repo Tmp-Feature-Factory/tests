@@ -1,8 +1,13 @@
-import { AfterAll, Before, setDefaultTimeout } from '@cucumber/cucumber'
-import { stopDesktopApp } from './desktopApp.js'
-import type { HelixWorld } from './world.js'
+import { AfterAll, Before, BeforeAll, setDefaultTimeout } from '@cucumber/cucumber'
+import { ensureDesktopApp, stopDesktopApp } from './desktopApp.js'
+import { HELIX_PORT, type HelixWorld } from './world.js'
 
 setDefaultTimeout(60_000)
+
+// A failure here ends the run before any scenario can send an action.
+BeforeAll(async function () {
+  await ensureDesktopApp(HELIX_PORT)
+})
 
 Before(async function (this: HelixWorld) {
   await this.startDesktopApp()

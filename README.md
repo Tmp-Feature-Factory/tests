@@ -28,4 +28,6 @@ npm test
 HELIX_BIN=/path/to/helix HELIX_PORT=7420 npm test
 ```
 
-On CI the binary runs with `--headless --api` (no display required). Locally you can also run `helix --api` with the window open — scenarios still hit the same screens.
+The suite starts its own Helix with `--headless --api` (no display required), locally and on CI. It never uses a Helix that is already running, because scenarios change settings and clear the session history.
+
+If you see `Port 7420 is already in use`, close any Helix running with `--api`, or set `HELIX_PORT` to a free port.

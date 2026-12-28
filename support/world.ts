@@ -1,6 +1,8 @@
 import { setWorldConstructor, World, IWorldOptions } from '@cucumber/cucumber'
 import { ensureDesktopApp } from './desktopApp.js'
 
+export const HELIX_PORT = Number(process.env.HELIX_PORT ?? 7420)
+
 export type ScreenName = 'Timer' | 'Sessions' | 'Settings' | 'About'
 
 const SCREEN_IDS: Record<ScreenName, string> = {
@@ -34,7 +36,7 @@ export type HelixState = {
 }
 
 export class HelixWorld extends World {
-  readonly port = Number(process.env.HELIX_PORT ?? 7420)
+  readonly port = HELIX_PORT
   readonly baseUrl = `http://127.0.0.1:${this.port}`
   lastState?: HelixState
 

@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import net from 'node:net'
 import path from 'node:path'
 
 let proc: ChildProcess | undefined
@@ -30,10 +31,41 @@ export function resolveHelixBinary(): string {
   return found
 }
 
+/** True when anything, Helix or not, accepts connections on the port. */
+function portInUse(port: number): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect({ host: '127.0.0.1', port })
+    socket.setTimeout(2000)
+    socket.once('connect', () => {
+      socket.destroy()
+      resolve(true)
+    })
+    socket.once('timeout', () => {
+      socket.destroy()
+      resolve(true)
+    })
+    socket.once('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'ECONNREFUSED') resolve(false)
+      else reject(err)
+    })
+  })
+}
+
+function hasExited(child: ChildProcess): boolean {
+  return child.exitCode !== null || child.signalCode !== null
+}
+
 export async function ensureDesktopApp(port: number): Promise<void> {
-  if (proc && !proc.killed && startedPort === port) return
+  if (proc && !hasExited(proc) && startedPort === port) return
 
   await stopDesktopApp()
+
+  // Scenarios clear history and change settings, so never drive an app this suite did not start.
+  if (await portInUse(port)) {
+    throw new Error(
+      `Port ${port} is already in use. Close any Helix running with --api, or set HELIX_PORT to a free port.`,
+    )
+  }
 
   const bin = resolveHelixBinary()
   const child = spawn(bin, ['--headless', '--api', '--port', String(port)], {
@@ -41,8 +73,19 @@ export async function ensureDesktopApp(port: number): Promise<void> {
   })
   proc = child
   startedPort = port
-  child.stderr?.on('data', (chunk) => process.stderr.write(`[helix] ${chunk}`))
-  child.on('exit', () => {
+  let output = ''
+  let failure: string | undefined
+  child.stdout?.resume()
+  child.stderr?.on('data', (chunk) => {
+    output += chunk
+    process.stderr.write(`[helix] ${chunk}`)
+  })
+  child.on('error', (err) => {
+    failure = `could not start: ${err.message}`
+  })
+  // 'close' fires after stderr is drained, so the error includes all of the output.
+  child.on('close', (code, signal) => {
+    failure ??= `exited early (${signal ?? `code ${code}`})`
     if (proc === child) {
       proc = undefined
       startedPort = undefined
@@ -50,33 +93,32 @@ export async function ensureDesktopApp(port: number): Promise<void> {
   })
 
   let lastError: unknown
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 50 && !failure; i++) {
     try {
       const res = await fetch(`http://127.0.0.1:${port}/health`)
       if (res.ok) {
         const body = (await res.json()) as { ok?: boolean }
-        if (body.ok) return
+        if (body.ok && !failure && !hasExited(child)) return
       }
     } catch (err) {
       lastError = err
     }
     await new Promise((r) => setTimeout(r, 200))
   }
+  if (failure) throw new Error(`Helix desktop app ${failure}\n${output}`.trim())
+  await stopDesktopApp()
   throw new Error(`Helix desktop app did not become ready: ${String(lastError)}`)
 }
 
 export async function stopDesktopApp(): Promise<void> {
-  if (!proc || proc.killed) {
-    proc = undefined
-    startedPort = undefined
-    return
-  }
   const child = proc
+  proc = undefined
+  startedPort = undefined
+  if (!child || child.pid === undefined || hasExited(child)) return
+
+  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
   child.kill('SIGTERM')
-  await new Promise((r) => setTimeout(r, 200))
-  if (child && !child.killed) child.kill('SIGKILL')
-  if (proc === child) {
-    proc = undefined
-    startedPort = undefined
-  }
+  const force = setTimeout(() => child.kill('SIGKILL'), 2000)
+  await exited
+  clearTimeout(force)
 }
